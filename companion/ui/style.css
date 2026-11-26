@@ -1,0 +1,43 @@
+:root {
+  color-scheme: dark;
+  font: 15px/1.45 system-ui, sans-serif;
+  background: #121815;
+  color: #eef0e9;
+  --panel: #1e2722;
+  --border: #37473d;
+  --muted: #abb9ad;
+  --accent: #e6c051;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+header, section, .section-heading, li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.2rem;
+}
+header { padding: 1.25rem 2rem; border-bottom: 1px solid var(--border); }
+main { max-width: 920px; margin: 0 auto; padding: 1.5rem 2rem; }
+h1 { font-size: 1.65rem; margin: 0; }
+h2 { font-size: 1.1rem; margin: 0; }
+p { margin: 0.35rem 0 0; color: var(--muted); }
+section { margin-bottom: 1rem; padding: 1.1rem; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+.setup > div { min-width: 0; }
+#path { overflow-wrap: anywhere; font-size: 0.9rem; }
+.library { display: block; }
+.length { display: inline-flex; align-items: center; gap: 0.5rem; margin-top: 0.45rem; color: var(--muted); font-size: 0.9rem; }
+button, input, select { font: inherit; border-radius: 8px; }
+input, select { padding: 0.35rem 0.45rem; border: 1px solid var(--border); background: #151d18; color: inherit; }
+input { width: 4rem; }
+select { margin-left: 0.5rem; }
+button { padding: 0.55rem 0.85rem; border: 1px solid #60716a; background: #283a30; color: inherit; flex-shrink: 0; cursor: pointer; }
+button:disabled { opacity: 0.45; cursor: default; }
+button:hover:not(:disabled) { filter: brightness(1.13); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#import { background: var(--accent); color: #231e12; border-color: var(--accent); font-weight: 650; }
+ul { margin: 1rem 0 0; padding: 0; list-style: none; }
+li { border-top: 1px solid var(--border); padding: 0.65rem 0; }
+li span { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#status { margin: 0.25rem; min-height: 1.3em; }
+#status.error { color: #ffc4a8; }

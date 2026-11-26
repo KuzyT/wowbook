@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+    <title>WOWBook</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="renderer.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <h1>WOWBook</h1>
+      <label>
+        Версия WoW
+        <select id="client" disabled>
+          <option value="">Выбери установку</option>
+          <option value="forever">Forever</option>
+          <option value="retail">Актуал</option>
+        </select>
+      </label>
+    </header>
+    <main>
+      <section class="setup" aria-label="Установка World of Warcraft">
+        <div>
+          <h2>Папка аддона</h2>
+          <p id="path">Установи WOWBook и выбери его папку в Interface/AddOns.</p>
+        </div>
+        <button type="button" id="choose">Выбрать папку</button>
+      </section>
+      <section class="library" aria-labelledby="heading">
+        <div class="section-heading">
+          <div>
+            <h2 id="heading">Мои книги</h2>
+            <label class="length">Фрагмент, сек <input id="length" type="number" value="5" min="1" max="30" required></label>
+          </div>
+          <button type="button" id="import" disabled>Добавить аудиокнигу</button>
+        </div>
+        <ul id="books"></ul>
+        <p id="empty">Здесь появятся книги для выбранной установки WoW.</p>
+      </section>
+      <p id="status" role="status"></p>
+    </main>
+  </body>
+</html>

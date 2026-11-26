@@ -1,0 +1,9 @@
+node_modules/
+out/
+dist/
+.superpowers/
+.env
+.env.*
+WOWBook_Library/
+*.log
+/addon/WOWBook/Demos/*/Audio/

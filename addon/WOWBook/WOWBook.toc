@@ -1,0 +1,13 @@
+## Interface: 16001, 120105
+## Title: WOWBook
+## Notes: Local audiobook player for Forever and Retail
+## Version: 0.3.0-dev
+## OptionalDeps: CatQuest
+## SavedVariables: WoWBookHistory, WoWBookBookmark, WoWBookHidden, WOWBookSettings
+## IconTexture: Interface\Icons\INV_Misc_Book_11
+## AddonCompartmentFunc: WOWBook_OnCompartmentClick
+
+Library.lua
+Demo.lua
+Player.lua
+Interface.lua
