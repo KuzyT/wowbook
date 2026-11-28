@@ -1,6 +1,6 @@
 {
   "name": "wowbook-companion",
-  "version": "0.3.0-beta.1",
+  "version": "0.3.0-beta.2",
   "description": "Desktop companion for the WOWBook audiobook addon",
   "author": "KuzyT",
   "private": true,
@@ -27,6 +27,9 @@
     "files": [
       "dist/**/*",
       "ui/**/*"
+    ],
+    "extraResources": [
+      { "from": "../assets/wowbook-curseforge.png", "to": "wowbook-icon.png" }
     ],
     "win": {
       "icon": "../assets/wowbook-curseforge.png",

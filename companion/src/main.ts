@@ -128,6 +128,8 @@ function createWindow() {
   window = new BrowserWindow({
     width: 820, height: 590, minWidth: 580, minHeight: 430,
     title: "WOWBook", backgroundColor: "#121815", autoHideMenuBar: true,
+    icon: app.isPackaged ? join(process.resourcesPath, "wowbook-icon.png") :
+      join(__dirname, "..", "..", "assets", "wowbook-curseforge.png"),
     webPreferences: { preload: join(__dirname, "preload.js"), contextIsolation: true, sandbox: true },
   });
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
