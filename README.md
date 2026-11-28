@@ -16,7 +16,7 @@ The gear menu has compact mode, dark and parchment themes, automatic pause optio
 
 ## Import your books
 
-The companion interface is in Russian. On Windows x64, run `WOWBook-Setup-0.3.0-beta.2-x64.exe`, then open **WOWBook** from the Start menu. The installer contains the application runtime. For audio import and cover conversion, keep FFmpeg with Ogg Vorbis support on your PATH. The installed app uses the same settings as the source version.
+The companion interface is in Russian. On Windows x64, run `WOWBook-Setup-0.3.0-beta.3-x64.exe`, then open **WOWBook** from the Start menu. The installer contains the application runtime. For audio import and cover conversion, keep FFmpeg with Ogg Vorbis support on your PATH. The installed app uses the same settings as the source version.
 
 ### Run from source
 

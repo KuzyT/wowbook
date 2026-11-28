@@ -1,6 +1,6 @@
 {
   "name": "wowbook-companion",
-  "version": "0.3.0-beta.2",
+  "version": "0.3.0-beta.3",
   "description": "Desktop companion for the WOWBook audiobook addon",
   "author": "KuzyT",
   "private": true,
@@ -32,7 +32,7 @@
       { "from": "../assets/wowbook-curseforge.png", "to": "wowbook-icon.png" }
     ],
     "win": {
-      "icon": "../assets/wowbook-curseforge.png",
+      "icon": "../assets/wowbook-windows.ico",
       "target": "nsis"
     },
     "nsis": {
