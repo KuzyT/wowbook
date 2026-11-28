@@ -16,7 +16,11 @@ The gear menu has compact mode, dark and parchment themes, automatic pause optio
 
 ## Import your books
 
-The desktop companion is available from source. It is designed for Windows and macOS. This beta was verified on Windows; the macOS companion still needs a smoke test. The companion interface is in Russian.
+The companion interface is in Russian. On Windows x64, run `WOWBook-Setup-0.3.0-beta.1-x64.exe`, then open **WOWBook** from the Start menu. The installer contains the application runtime. For audio import and cover conversion, keep FFmpeg with Ogg Vorbis support on your PATH. The installed app uses the same settings as the source version.
+
+### Run from source
+
+The companion is designed for Windows and macOS. The macOS build still needs a smoke test.
 
 Install Node.js 24 LTS and put FFmpeg and ffprobe on your PATH. The FFmpeg build must support the Ogg Vorbis encoder (`libvorbis`). From the repository root, run:
 
@@ -31,6 +35,8 @@ npm start
 3. Restart WoW after the first import so the client can discover the new `WOWBook_Library` add-on folder. Use `/reload` to load later library updates.
 
 The companion prepares files in `Interface/AddOns/WOWBook_Library`, next to WOWBook. Each game installation has its own library. In the companion, **Настроить** beside a book lets you rename it and change its cover. Import can use a cover image in the source directory or embedded art.
+
+On Windows, build the installer from `companion/` with `npm ci` and `npm run package:win`. The installer is written to `companion/out/`.
 
 ## Audiobookshelf
 

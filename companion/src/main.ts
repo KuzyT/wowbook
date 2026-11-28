@@ -1,9 +1,16 @@
 import { app, BrowserWindow, dialog, ipcMain, safeStorage } from "electron";
+import { mkdirSync } from "node:fs";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { connectAudiobookshelf } from "./audiobookshelf";
 import { durationsMatch, findSaveFiles, readBookmark, syncBookmark } from "./bookmarks";
 import { Client, coverPreview, importSource, incomingPositions, listBooks, openInstallation, publishPositions, renameBook, setCover } from "./library";
+
+// Keep the source and installed versions on the same profile.
+const userData = join(app.getPath("appData"), "wowbook-companion");
+mkdirSync(userData, { recursive: true });
+app.setPath("userData", userData);
+if (process.platform === "win32") app.setAppUserModelId("io.github.kuzyt.wowbook");
 
 type Shelf = {
   url: string; userId: string; username: string; token: string; allowHttp: boolean;
