@@ -6,4 +6,3 @@ dist/
 .env.*
 WOWBook_Library/
 *.log
-/addon/WOWBook/Demos/*/Audio/

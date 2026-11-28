@@ -23,7 +23,17 @@ def forward(x, y):
     return (x <= 15 and play(x + 5, y)) or (x >= 16 and play(x - 8, y))
 
 
+def book(x, y):
+    page = min(x, 31 - x)
+    if not 5 <= page <= 15:
+        return False
+    bottom = 9 - (page - 5) // 4
+    top = bottom + 15
+    return bottom <= y <= top and (page <= 6 or page == 15 or min(y - bottom, top - y) <= 1)
+
+
 icons = {
+    "book": book,
     "play": play,
     "pause": lambda x, y: 8 <= y <= 23 and (9 <= x <= 13 or 18 <= x <= 22),
     "stop": lambda x, y: 9 <= x <= 22 and 9 <= y <= 22,

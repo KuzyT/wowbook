@@ -17,6 +17,11 @@ assert(ns.books[1].path == "Interface\\AddOns\\WOWBook_Library\\Books\\" .. firs
 local position, resume = ns.Bookmark(ns.books[1])
 assert(position == 2.5 and resume)
 assert(ns.Bookmark(ns.books[2]) == 7)
+local inboundBook = {id = second, bounds = {0, 10, 20}, incoming = 9}
+local imported, _, applied = ns.Bookmark(inboundBook)
+assert(imported == 9 and applied == 9)
+WoWBookHistory[second] = {position = 8, incoming = applied}
+assert(ns.Bookmark(inboundBook) == 8, "A previously imported position does not undo a rewind")
 assert(ns.Bookmark({id = "new", bounds = {0, 10}}) == 0)
 WOWBook_RegisterLibrary(3, {{id = second, title = "Unsupported", bounds = {0, 20}}})
 assert(#ns.books == 2)

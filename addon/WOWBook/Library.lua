@@ -15,6 +15,7 @@ function ns.AddBook(entry, prefix)
     ns.books[#ns.books + 1] = {
         id = entry.id, title = entry.title, bounds = entry.bounds, path = root .. prefix .. entry.id,
         cover = entry.cover == true, demo = prefix == "WOWBook\\Demos\\",
+        incoming = type(entry.incoming) == "number" and entry.incoming >= 0 and entry.incoming < math.huge and entry.incoming or nil,
     }
     seen[entry.id] = true
 end
@@ -36,8 +37,13 @@ function ns.Bookmark(book)
             if id == book.id then position = tonumber(seconds) end
         end
     end
+    local applied = saved and saved.incoming
+    if book.incoming and book.incoming ~= applied then
+        position = math.max(position or 0, book.incoming)
+        applied = book.incoming
+    end
     position = math.min(math.max(0, position or 0), book.bounds[#book.bounds])
-    return position, saved and saved.resume == true and position < book.bounds[#book.bounds]
+    return position, saved and saved.resume == true and position < book.bounds[#book.bounds], applied
 end
 
 function ns.IsSpeaking(settings)

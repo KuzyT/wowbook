@@ -4,7 +4,7 @@ const { join } = require("node:path");
 const { tmpdir } = require("node:os");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { importSource, openInstallation, listBooks } = require("../dist/library");
+const { coverPreview, importSource, openInstallation, listBooks, publishPositions, renameBook, setCover } = require("../dist/library");
 
 test("Forever and Retail keep their local libraries separate", async () => {
   const root = await mkdtemp(join(tmpdir(), "wowbook-"));
@@ -31,7 +31,7 @@ test("Forever and Retail keep their local libraries separate", async () => {
   }
 });
 
-test("FFmpeg import publishes a segmented book beside the installed addon", async () => {
+test("FFmpeg import reports each finished audio file and publishes the segmented book", async () => {
   const root = await mkdtemp(join(tmpdir(), "wowbook-import-"));
   try {
     const addon = join(root, "_retail_", "Interface", "AddOns", "WOWBook");
@@ -40,13 +40,20 @@ test("FFmpeg import publishes a segmented book beside the installed addon", asyn
     await mkdir(addon, { recursive: true });
     await mkdir(source);
     await writeFile(toc, "## Interface: 16001, 120105");
+    await writeFile(join(source, "notes.txt"), "Not an audio file.");
+    const cover = join(source, "cover.png");
+    execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=c=purple:s=32x24",
+      "-frames:v", "1", "-threads", "1", cover], { windowsHide: true });
     for (const [number, duration] of [[10, 0.28], [2, 0.53], [1, 0.78]]) {
       execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "sine=frequency=440",
         "-t", String(duration), join(source, number + ".wav")], { windowsHide: true });
     }
     const installation = await openInstallation(addon);
-    const book = await importSource(installation, source, 5);
+    const progress = [];
+    const book = await importSource(installation, source, 5, (processed, total) => progress.push([processed, total]));
+    assert.deepEqual(progress, [[0, 3], [1, 3], [2, 3], [3, 3]]);
     assert.equal(book.title, "Моя книга");
+    assert.equal(book.cover, true);
     assert.equal(book.bounds.length, 4);
     for (const [index, original] of [0.78, 0.53, 0.28].entries()) {
       const clip = book.bounds[index + 1] - book.bounds[index];
@@ -56,6 +63,19 @@ test("FFmpeg import publishes a segmented book beside the installed addon", asyn
     assert.deepEqual(await listBooks(installation), [book]);
     const catalog = await readFile(join(installation.library, "Books.lua"), "utf8");
     assert.ok(catalog.includes(book.id) && catalog.includes("WOWBook_RegisterLibrary(1, {"));
+    assert.match(await coverPreview(installation, book.id), /^data:image\/png;base64,iVBOR/);
+    await setCover(installation, book.id, null);
+    assert.equal((await listBooks(installation))[0].cover, undefined);
+    assert.equal(await coverPreview(installation, book.id), null);
+    await setCover(installation, book.id, await readFile(cover));
+    assert.equal((await listBooks(installation))[0].cover, true);
+    await publishPositions(installation, { [book.id]: 1.4 });
+    await renameBook(installation, book.id, '  Пратчетт — "На всех парах"  ');
+    assert.deepEqual(await listBooks(installation), [{ ...book, title: 'Пратчетт — "На всех парах"' }]);
+    const revised = await readFile(join(installation.library, "Books.lua"), "utf8");
+    assert.match(revised, /incoming = 1\.4/);
+    assert.ok(revised.includes('Пратчетт — \\"На всех парах\\"'));
+    await assert.rejects(() => renameBook(installation, book.id, "   "), /название/i);
     assert.equal(await readFile(toc, "utf8"), "## Interface: 16001, 120105");
   } finally {
     await rm(root, { recursive: true, force: true });

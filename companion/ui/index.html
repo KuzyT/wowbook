@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:">
     <title>WOWBook</title>
     <link rel="stylesheet" href="style.css">
     <script src="renderer.js" defer></script>
@@ -11,14 +11,17 @@
   <body>
     <header>
       <h1>WOWBook</h1>
-      <label>
-        Версия WoW
-        <select id="client" disabled>
-          <option value="">Выбери установку</option>
-          <option value="forever">Forever</option>
-          <option value="retail">Актуал</option>
-        </select>
-      </label>
+      <div class="actions">
+        <label>
+          Версия WoW
+          <select id="client" disabled>
+            <option value="">Выбери установку</option>
+            <option value="forever">Forever</option>
+            <option value="retail">Актуал</option>
+          </select>
+        </label>
+        <button type="button" id="settings-open">Настройки</button>
+      </div>
     </header>
     <main>
       <section class="setup" aria-label="Установка World of Warcraft">
@@ -38,8 +41,69 @@
         </div>
         <ul id="books"></ul>
         <p id="empty">Здесь появятся книги для выбранной установки WoW.</p>
+        <button type="button" id="sync-all" hidden disabled>Синхронизировать все связанные книги</button>
       </section>
       <p id="status" role="status"></p>
+      <progress id="import-progress" aria-label="Обработка аудиофайлов" hidden></progress>
     </main>
+    <dialog id="settings-dialog" aria-labelledby="settings-heading">
+      <form id="settings-form">
+        <div class="dialog-heading">
+          <h2 id="settings-heading">Audiobookshelf</h2>
+          <button type="button" data-close>Закрыть</button>
+        </div>
+        <p id="shelf-connection"></p>
+        <fieldset class="form-fields">
+          <label>Адрес сервера <input id="shelf-url" type="url" placeholder="https://audiobooks.example.com" required></label>
+          <label>Ключ API <input id="shelf-key" type="password" autocomplete="off"></label>
+          <label class="check"><input id="shelf-autosync" type="checkbox"> Синхронизировать каждые 30 секунд</label>
+          <label class="check"><input id="shelf-http" type="checkbox"> Разрешить HTTP без шифрования</label>
+          <div class="actions">
+            <button type="submit" class="primary">Проверить и сохранить</button>
+            <button type="button" id="shelf-disconnect" hidden>Отключить</button>
+          </div>
+        </fieldset>
+        <p id="settings-status" role="status"></p>
+      </form>
+    </dialog>
+    <dialog id="book-dialog" aria-labelledby="book-heading">
+      <div class="dialog-heading">
+        <h2 id="book-heading"></h2>
+        <button type="button" data-close>Закрыть</button>
+      </div>
+      <fieldset id="book-actions" class="form-fields">
+        <form id="book-rename" class="book-name">
+          <label>Название <input type="text" id="book-title" maxlength="256" required></label>
+          <button type="submit">Сохранить название</button>
+        </form>
+        <div class="cover-tools">
+          <img id="cover-preview" alt="Обложка книги" hidden>
+          <div>
+            <h3>Обложка</h3>
+            <p id="cover-status"></p>
+            <div class="actions">
+              <button type="button" id="cover-file">Выбрать файл</button>
+              <button type="button" id="cover-remove" hidden>Убрать</button>
+              <button type="button" id="cover-shelf" hidden>Взять из Audiobookshelf</button>
+            </div>
+          </div>
+        </div>
+        <div id="shelf-match" hidden>
+          <h3>Audiobookshelf</h3>
+          <p id="match-status"></p>
+          <div class="actions">
+            <button type="button" id="match-load">Выбрать книгу на сервере</button>
+            <button type="button" id="sync-one" disabled aria-describedby="match-status">Синхронизировать сейчас</button>
+            <button type="button" id="match-remove" hidden>Отвязать</button>
+          </div>
+          <div id="match-picker" class="form-fields" hidden>
+            <label>Поиск по названию или автору <input id="match-search" type="search"></label>
+            <label>Книга на сервере <select id="match-item"></select></label>
+            <button type="button" id="match-save">Сопоставить</button>
+          </div>
+        </div>
+      </fieldset>
+      <p id="book-status" role="status"></p>
+    </dialog>
   </body>
 </html>

@@ -1,19 +1,57 @@
 # WOWBook
 
-A local audiobook player for World of Warcraft: Forever and Retail. The game addon plays prepared books. The Windows and macOS companion manages prepared files and will exchange saved bookmarks with Audiobookshelf.
+<img src="assets/wowbook-curseforge.png" width="96" height="96" alt="WOWBook logo">
 
-## Development
+Listen to audiobooks in World of Warcraft. WOWBook plays prepared audio through WoW and keeps a separate bookmark for each book. It can pause for CatQuest narration and native Talking Head dialogue.
 
-- `addon/WOWBook/` — the addon distributed through CurseForge.
-- `companion/` — the Electron companion.
-- [Design](docs/superpowers/specs/2026-11-26-wowbook-design.md) and [implementation plan](docs/superpowers/plans/2026-11-26-wowbook.md).
+**First beta:** WoW Forever 1.60.1 is the target. Retail 12.1.5 is declared in the add-on manifest and remains experimental.
 
-The companion locates `Interface/AddOns/WOWBook_Library` next to the installed addon. Forever and Retail each read from the library in their installation. An exported copy can be kept anywhere and reattached in either version without re-encoding. Keep a copy before reinstalling or moving the game.
+## Get started
 
-## Status
+1. Close WoW, then install the add-on through CurseForge when available, or extract the release ZIP into your client's `Interface/AddOns/` folder. The result should be `Interface/AddOns/WOWBook/WOWBook.toc`.
+2. Start WoW. Click the round book icon by the minimap or type `/wowbook`.
+3. Click the book icon beside the gear to pick one of the two included English demo stories. Start playback. The demos work on their own.
 
-Development checkout. In-game verification on Forever and Retail, and release packages, are tracked in the implementation plan.
+The gear menu has compact mode, dark and parchment themes, automatic pause options, and playback at login. Playback at login is off by default. Drag the panel by an empty area, or drag its minimap icon around the rim. WOWBook saves their positions and your bookmarks when WoW reloads its UI or exits normally.
 
-For the companion, install Node.js 24 LTS and FFmpeg with Ogg Vorbis support on your PATH. Run `npm ci` and `npm start` in `companion/`. The first development version can remember each installation and prepare audio from source folders. Restart WoW after the first import to discover the local data addon.
+## Import your books
 
-Demo recordings made with `tools/dev-demos.ps1` are for local development. Public packages will use recordings cleared for redistribution.
+The desktop companion is available from source. It is designed for Windows and macOS. This beta was verified on Windows; the macOS companion still needs a smoke test. The companion interface is in Russian.
+
+Install Node.js 24 LTS and put FFmpeg and ffprobe on your PATH. The FFmpeg build must support the Ogg Vorbis encoder (`libvorbis`). From the repository root, run:
+
+```sh
+cd companion
+npm ci
+npm start
+```
+
+1. Click **Выбрать папку** and select the installed `WOWBook` folder for the WoW client you use.
+2. Click **Добавить аудиокнигу** and pick a folder containing the source audio. Files are sorted by name with numbers in order (for example, 2 before 10). Set the segment length from 1 to 30 seconds. The default is 5 seconds.
+3. Restart WoW after the first import so the client can discover the new `WOWBook_Library` add-on folder. Use `/reload` to load later library updates.
+
+The companion prepares files in `Interface/AddOns/WOWBook_Library`, next to WOWBook. Each game installation has its own library. In the companion, **Настроить** beside a book lets you rename it and change its cover. Import can use a cover image in the source directory or embedded art.
+
+## Audiobookshelf
+
+Connect your server in **Настройки** using its address and an API key. HTTPS is required by default. Once connected, open **Настроить** beside a book and choose the matching edition. Candidate books are filtered by duration.
+
+Use **Синхронизировать сейчас** for one book, **Синхронизировать все связанные книги** for the active library, or optionally enable automatic synchronization every 30 seconds while the companion is open. The furthest confirmed position wins. You can also fetch a cover from the matched book on your server. Synchronization currently supports one WoW account with a WOWBook save file per game installation.
+
+WoW writes its save file on `/reload` and normal exit. Use either to save your current progress before sending it to Audiobookshelf. To apply a bookmark received from the server, use `/reload` or restart WoW.
+
+The companion works with local add-on files and, when connected, your Audiobookshelf server. It does not control the game process, read the screen, or simulate keyboard or mouse input.
+
+## Build the add-on ZIP
+
+From the repository root, run `python tools/build-release.py` with Python 3. It writes the versioned CurseForge archive to `dist/`. The archive contains the in-game add-on, two original English demo stories with synthesized narration, and the required assets and license.
+
+- [Changelog](CHANGELOG.md)
+- [CurseForge upload guide](docs/curseforge-upload.md)
+- [Design](docs/superpowers/specs/2026-11-26-wowbook-design.md)
+
+## Русский
+
+WOWBook проигрывает аудиокниги прямо в WoW, сохраняет закладки и ставит книгу на паузу при озвучке CatQuest и сюжетных репликах в окне Talking Head. Обычные приветствия торговцев и стражи не определяются. Чтобы попробовать аддон, нажми значок у миникарты или введи `/wowbook`, открой список книг и включи одну из двух английских демозаписей. Для своих книг установи Node.js 24 LTS и FFmpeg с ffprobe, запусти компаньон командами выше и укажи папку установленного аддона.
+
+Licensed under the [MIT License](LICENSE).

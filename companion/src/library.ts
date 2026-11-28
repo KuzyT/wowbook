@@ -10,6 +10,7 @@ export type Book = { version: 1; id: string; title: string; bounds: number[]; co
 
 const idPattern = /^[a-f0-9]{32}$/;
 const formats = new Set([".mp3", ".m4a", ".m4b", ".aac", ".ogg", ".opus", ".flac", ".wav", ".wma"]);
+const pictureFormats = new Set([".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tga"]);
 const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 const run = promisify(execFile);
 
@@ -81,25 +82,144 @@ function luaString(value: string) {
   return '"' + value.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
 }
 
-async function writeCatalog(installation: Installation, temp: string) {
+async function writeCatalog(installation: Installation, temp: string, positions?: Record<string, number>) {
   const books = await listBooks(installation);
+  const queued = positions ?? await incomingPositions(installation);
   const rows = books.map(book =>
     "    {id = " + luaString(book.id) + ", title = " + luaString(book.title) +
-    ", bounds = {" + book.bounds.join(", ") + "}, cover = " + (book.cover === true) + "},");
+    ", bounds = {" + book.bounds.join(", ") + "}, cover = " + (book.cover === true) +
+    (queued[book.id] === undefined ? "" : ", incoming = " + queued[book.id]) + "},");
   await writeFile(join(temp, "Books.lua"), "WOWBook_RegisterLibrary(1, {\n" + rows.join("\n") + "\n})\n", "utf8");
   await writeFile(join(temp, "WOWBook_Library.toc"), libraryToc, "utf8");
   await rename(join(temp, "Books.lua"), join(installation.library, "Books.lua"));
   await rename(join(temp, "WOWBook_Library.toc"), join(installation.library, "WOWBook_Library.toc"));
 }
 
-export async function importSource(installation: Installation, folder: string, segment: number): Promise<Book> {
+export async function incomingPositions(installation: Installation): Promise<Record<string, number>> {
+  try {
+    const data: unknown = JSON.parse(await readFile(join(installation.library, "Incoming.json"), "utf8"));
+    if (data && typeof data === "object" && !Array.isArray(data)) {
+      return Object.fromEntries(Object.entries(data).filter(([id, seconds]) =>
+        idPattern.test(id) && typeof seconds === "number" && Number.isFinite(seconds) && seconds >= 0));
+    }
+  } catch (error) {
+    if (!hasCode(error, "ENOENT")) throw error;
+  }
+  return {};
+}
+
+export async function publishPositions(installation: Installation, positions: Record<string, number>) {
+  await ensureDirectory(installation.library);
+  const temp = await mkdtemp(join(installation.library, ".positions-"));
+  try {
+    await writeFile(join(temp, "Incoming.json"), JSON.stringify(positions), "utf8");
+    await writeCatalog(installation, temp, positions);
+    await rename(join(temp, "Incoming.json"), join(installation.library, "Incoming.json"));
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+}
+
+async function encodeCover(source: string, destination: string) {
+  await run("ffmpeg", [
+    "-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file,pipe",
+    "-i", source, "-map", "0:v:0", "-frames:v", "1",
+    "-vf", "scale=256:256:force_original_aspect_ratio=decrease,pad=256:256:(ow-iw)/2:(oh-ih)/2:color=0x121815",
+    "-c:v", "targa", "-pix_fmt", "bgra", destination,
+  ], { windowsHide: true });
+  if (!(await lstat(destination)).isFile()) throw new Error("FFmpeg не создал обложку.");
+}
+
+async function bookDirectory(installation: Installation, id: string) {
+  if (!idPattern.test(id)) throw new Error("Неверный ID книги.");
+  const books = join(installation.library, "Books");
+  const directory = join(books, id);
+  for (const part of [installation.library, books, directory]) {
+    if (!(await lstat(part)).isDirectory()) throw new Error("Папка книги недоступна.");
+  }
+  return directory;
+}
+
+async function saveBook(installation: Installation, directory: string, temp: string, book: Book) {
+  const manifest = join(temp, "book.json");
+  await writeFile(manifest, JSON.stringify(book, null, 2) + "\n", "utf8");
+  await rename(manifest, join(directory, "book.json"));
+  await writeCatalog(installation, temp);
+}
+
+export async function renameBook(installation: Installation, id: string, title: string) {
+  const name = title.trim();
+  if (!name || name.length > 256 || /[\x00-\x1f]/.test(name)) {
+    throw new Error("Введи название от 1 до 256 символов без переносов строки.");
+  }
+  const directory = await bookDirectory(installation, id);
+  const book = (await listBooks(installation)).find(entry => entry.id === id);
+  if (!book) throw new Error("Книга не найдена.");
+  const temp = await mkdtemp(join(installation.library, ".rename-"));
+  try {
+    await saveBook(installation, directory, temp, { ...book, title: name });
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+}
+
+export async function coverPreview(installation: Installation, id: string): Promise<string | null> {
+  const cover = join(await bookDirectory(installation, id), "cover.tga");
+  try {
+    if (!(await lstat(cover)).isFile()) return null;
+  } catch (error) {
+    if (hasCode(error, "ENOENT")) return null;
+    throw error;
+  }
+  const { stdout } = await run("ffmpeg", [
+    "-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file,pipe",
+    "-i", cover, "-vf", "scale=160:160", "-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "pipe:1",
+  ], { encoding: "buffer", windowsHide: true });
+  return "data:image/png;base64," + stdout.toString("base64");
+}
+
+export async function setCover(installation: Installation, id: string, image: string | Buffer | null) {
+  const book = (await listBooks(installation)).find(entry => entry.id === id);
+  if (!book) throw new Error("Книга не найдена.");
+  const directory = await bookDirectory(installation, id);
+  const destination = join(directory, "cover.tga");
+  const temp = await mkdtemp(join(installation.library, ".cover-"));
+  try {
+    const stagedCover = join(temp, "cover.tga");
+    if (image === null) {
+      delete book.cover;
+    } else {
+      const source = typeof image === "string" ? image : join(temp, "incoming");
+      if (Buffer.isBuffer(image)) await writeFile(source, image);
+      try {
+        await encodeCover(source, stagedCover);
+      } catch (error) {
+        if (hasCode(error, "ENOENT")) throw new Error("FFmpeg не найден. Установи FFmpeg и добавь его в PATH.");
+        throw new Error("Не удалось прочитать изображение обложки.");
+      }
+      await rename(stagedCover, destination);
+      book.cover = true;
+    }
+    await saveBook(installation, directory, temp, book);
+    if (image === null) await rm(destination, { force: true });
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+}
+
+export async function importSource(
+  installation: Installation, folder: string, segment: number,
+  onProgress?: (processed: number, total: number) => void,
+): Promise<Book> {
   if (!Number.isInteger(segment) || segment < 1 || segment > 30) throw new Error("Фрагмент должен длиться от 1 до 30 секунд.");
   const source = await realpath(folder);
-  const input = (await readdir(source, { withFileTypes: true }))
+  const files = await readdir(source, { withFileTypes: true });
+  const input = files
     .filter(entry => entry.isFile() && formats.has(extname(entry.name).toLowerCase()))
     .map(entry => entry.name)
     .sort((a, b) => collator.compare(a, b) || (a === b ? 0 : a < b ? -1 : 1));
   if (input.length === 0) throw new Error("В выбранной папке нет поддерживаемых аудиофайлов.");
+  onProgress?.(0, input.length);
   const installationRoot = await openInstallation(installation.addon);
   await ensureDirectory(installationRoot.library);
   const books = join(installationRoot.library, "Books");
@@ -110,7 +230,7 @@ export async function importSource(installation: Installation, folder: string, s
   const dest = join(books, book.id);
   try {
     await mkdir(join(staged, "Audio"), { recursive: true });
-    for (const track of input) {
+    for (const [trackIndex, track] of input.entries()) {
       const offset = book.bounds.at(-1)!;
       try {
         await run("ffmpeg", [
@@ -135,8 +255,17 @@ export async function importSource(installation: Installation, folder: string, s
         }
         book.bounds.push(offset + Number(end));
       }
+      onProgress?.(trackIndex + 1, input.length);
     }
     await rm(join(staged, "segments.csv"));
+    const folderCover = files.find(entry => entry.isFile() &&
+      /^(cover|folder|front)\./i.test(entry.name) && pictureFormats.has(extname(entry.name).toLowerCase()));
+    try {
+      await encodeCover(join(source, folderCover?.name ?? input[0]), join(staged, "cover.tga"));
+      book.cover = true;
+    } catch {
+      // Embedded cover art is optional.
+    }
     await writeFile(join(staged, "book.json"), JSON.stringify(book, null, 2) + "\n", "utf8");
     await rename(staged, dest);
     try {
