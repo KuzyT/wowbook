@@ -44,18 +44,25 @@ test("FFmpeg import reports each finished audio file and publishes the segmented
     const cover = join(source, "cover.png");
     execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=c=purple:s=32x24",
       "-frames:v", "1", "-threads", "1", cover], { windowsHide: true });
-    for (const [number, duration] of [[10, 0.28], [2, 0.53], [1, 0.78]]) {
+    const tracks = [
+      [["Часть 10", "1.wav"], 0.28],
+      [["Часть 2", "Диск 1", "10.wav"], 0.41],
+      [["Часть 2", "Диск 1", "2.WAV"], 0.53],
+      [["1.wav"], 0.78],
+    ];
+    for (const [path, duration] of tracks) {
+      await mkdir(join(source, ...path.slice(0, -1)), { recursive: true });
       execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "sine=frequency=440",
-        "-t", String(duration), join(source, number + ".wav")], { windowsHide: true });
+        "-t", String(duration), join(source, ...path)], { windowsHide: true });
     }
     const installation = await openInstallation(addon);
     const progress = [];
     const book = await importSource(installation, source, 5, (processed, total) => progress.push([processed, total]));
-    assert.deepEqual(progress, [[0, 3], [1, 3], [2, 3], [3, 3]]);
+    assert.deepEqual(progress, [[0, 4], [1, 4], [2, 4], [3, 4], [4, 4]]);
     assert.equal(book.title, "Моя книга");
     assert.equal(book.cover, true);
-    assert.equal(book.bounds.length, 4);
-    for (const [index, original] of [0.78, 0.53, 0.28].entries()) {
+    assert.equal(book.bounds.length, 5);
+    for (const [index, original] of [0.78, 0.53, 0.41, 0.28].entries()) {
       const clip = book.bounds[index + 1] - book.bounds[index];
       // Vorbis packet timing can add a small encoder delay per track.
       assert.ok(Math.abs(clip - original) < 0.035, "Incorrect track order or duration: " + book.bounds);

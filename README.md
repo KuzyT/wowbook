@@ -16,7 +16,7 @@ The gear menu has compact mode, dark and parchment themes, automatic pause optio
 
 ## Import your books
 
-The companion interface is in Russian. On Windows x64, run `WOWBook-Setup-0.3.0-beta.3-x64.exe`, then open **WOWBook** from the Start menu. The installer contains the application runtime. For audio import and cover conversion, keep FFmpeg with Ogg Vorbis support on your PATH. The installed app uses the same settings as the source version.
+The companion interface is in Russian. On Windows x64, run `WOWBook-Setup-0.3.0-beta.4-x64.exe`, then open **WOWBook** from the Start menu. The installer contains the application runtime. For audio import and cover conversion, keep FFmpeg with Ogg Vorbis support on your PATH. The installed app uses the same settings as the source version.
 
 ### Run from source
 
@@ -34,7 +34,7 @@ npm start
 2. Click **Добавить аудиокнигу** and pick a folder containing the source audio. Files are sorted by name with numbers in order (for example, 2 before 10). Set the segment length from 1 to 30 seconds. The default is 5 seconds.
 3. Restart WoW after the first import so the client can discover the new `WOWBook_Library` add-on folder. Use `/reload` to load later library updates.
 
-The companion prepares files in `Interface/AddOns/WOWBook_Library`, next to WOWBook. Each game installation has its own library. In the companion, **Настроить** beside a book lets you rename it and change its cover. Import can use a cover image in the source directory or embedded art.
+The companion prepares files in `Interface/AddOns/WOWBook_Library`, next to WOWBook. Each game installation has its own library. For import, select the book's main folder. The companion includes audio from its subfolders and sorts names numerically, so Part 2 comes before Part 10. In the companion, **Настроить** beside a book lets you rename it and change its cover. Import can use a cover image in the source directory or embedded art.
 
 On Windows, build the installer from `companion/` with `npm ci` and `npm run package:win`. The installer is written to `companion/out/`.
 

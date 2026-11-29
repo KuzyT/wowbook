@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import type { Dirent } from "node:fs";
 import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import { promisify } from "node:util";
@@ -214,11 +215,21 @@ export async function importSource(
   if (!Number.isInteger(segment) || segment < 1 || segment > 30) throw new Error("Фрагмент должен длиться от 1 до 30 секунд.");
   const source = await realpath(folder);
   const files = await readdir(source, { withFileTypes: true });
-  const input = files
-    .filter(entry => entry.isFile() && formats.has(extname(entry.name).toLowerCase()))
-    .map(entry => entry.name)
-    .sort((a, b) => collator.compare(a, b) || (a === b ? 0 : a < b ? -1 : 1));
-  if (input.length === 0) throw new Error("В выбранной папке нет поддерживаемых аудиофайлов.");
+  const input: string[] = [];
+  async function collectAudio(directory: string, entries: Dirent[]) {
+    const sorted = [...entries].sort(({ name: a }, { name: b }) =>
+      collator.compare(a, b) || (a === b ? 0 : a < b ? -1 : 1));
+    for (const entry of sorted) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        await collectAudio(path, await readdir(join(source, path), { withFileTypes: true }));
+      } else if (entry.isFile() && formats.has(extname(entry.name).toLowerCase())) {
+        input.push(path);
+      }
+    }
+  }
+  await collectAudio("", files);
+  if (input.length === 0) throw new Error("В выбранной папке и её подпапках нет поддерживаемых аудиофайлов.");
   onProgress?.(0, input.length);
   const installationRoot = await openInstallation(installation.addon);
   await ensureDirectory(installationRoot.library);
