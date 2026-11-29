@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:">
+    <title>WOWBook</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="i18n.js" defer></script>
+    <script src="renderer.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <h1>WOWBook</h1>
+      <div class="actions">
+        <label>
+          <span data-text="wowVersion"></span>
+          <select id="client" disabled>
+            <option value="" data-text="chooseInstallation"></option>
+            <option value="forever">Forever</option>
+            <option value="retail" data-text="retail"></option>
+          </select>
+        </label>
+        <button type="button" id="settings-open" data-text="settings" disabled></button>
+      </div>
+    </header>
+    <main>
+      <section class="setup" data-label="wowInstallation">
+        <div>
+          <h2 data-text="addonFolder"></h2>
+          <p id="path"></p>
+        </div>
+        <button type="button" id="choose" data-text="chooseFolder" disabled></button>
+      </section>
+      <section class="library" aria-labelledby="heading">
+        <div class="section-heading">
+          <div>
+            <h2 id="heading" data-text="library"></h2>
+            <label class="length"><span data-text="segmentLength"></span><input id="length" type="number" value="5" min="1" max="30" required></label>
+          </div>
+          <button type="button" id="import" data-text="addAudiobook" disabled></button>
+        </div>
+        <ul id="books"></ul>
+        <p id="empty" data-text="emptyLibrary"></p>
+        <button type="button" id="sync-all" data-text="syncAll" hidden disabled></button>
+      </section>
+      <p id="status" role="status"></p>
+      <progress id="import-progress" data-label="importProgress" hidden></progress>
+    </main>
+    <dialog id="settings-dialog" aria-labelledby="settings-heading">
+      <form id="settings-form" novalidate>
+        <div class="dialog-heading">
+          <h2 id="settings-heading" data-text="settings"></h2>
+          <button type="button" data-close data-text="close"></button>
+        </div>
+        <fieldset class="form-fields">
+          <label>
+            <span data-text="language"></span>
+            <select id="language">
+              <option value="en" lang="en">English</option>
+              <option value="ru" lang="ru">Русский</option>
+            </select>
+          </label>
+          <div class="shelf-heading">
+            <h3>Audiobookshelf</h3>
+            <p id="shelf-connection"></p>
+          </div>
+          <label><span data-text="serverAddress"></span><input id="shelf-url" type="url" placeholder="https://audiobooks.example.com" required></label>
+          <label><span data-text="apiKey"></span><input id="shelf-key" type="password" autocomplete="off"></label>
+          <label class="check"><input id="shelf-autosync" type="checkbox"><span data-text="autoSync"></span></label>
+          <label class="check"><input id="shelf-http" type="checkbox"><span data-text="allowHttp"></span></label>
+          <div class="actions">
+            <button type="submit" class="primary" data-text="checkSave"></button>
+            <button type="button" id="shelf-disconnect" data-text="disconnect" hidden></button>
+          </div>
+        </fieldset>
+        <p id="settings-status" role="status"></p>
+      </form>
+    </dialog>
+    <dialog id="book-dialog" aria-labelledby="book-heading">
+      <div class="dialog-heading">
+        <h2 id="book-heading"></h2>
+        <button type="button" data-close data-text="close"></button>
+      </div>
+      <fieldset id="book-actions" class="form-fields">
+        <form id="book-rename" class="book-name" novalidate>
+          <label><span data-text="title"></span><input type="text" id="book-title" maxlength="256" required></label>
+          <button type="submit" data-text="saveTitle"></button>
+        </form>
+        <div class="cover-tools">
+          <img id="cover-preview" data-alt="bookCover" hidden>
+          <div>
+            <h3 data-text="cover"></h3>
+            <p id="cover-status"></p>
+            <div class="actions">
+              <button type="button" id="cover-file" data-text="chooseFile"></button>
+              <button type="button" id="cover-remove" data-text="remove" hidden></button>
+              <button type="button" id="cover-shelf" data-text="fetchCover" hidden></button>
+            </div>
+          </div>
+        </div>
+        <div id="shelf-match" hidden>
+          <h3>Audiobookshelf</h3>
+          <p id="match-status"></p>
+          <div class="actions">
+            <button type="button" id="match-load" data-text="chooseServerBook"></button>
+            <button type="button" id="sync-one" data-text="syncNow" disabled aria-describedby="match-status"></button>
+            <button type="button" id="match-remove" data-text="unlink" hidden></button>
+          </div>
+          <div id="match-picker" class="form-fields" hidden>
+            <label><span data-text="searchBooks"></span><input id="match-search" type="search"></label>
+            <label><span data-text="serverBook"></span><select id="match-item"></select></label>
+            <button type="button" id="match-save" data-text="linkBook"></button>
+          </div>
+        </div>
+      </fieldset>
+      <p id="book-status" role="status"></p>
+    </dialog>
+  </body>
+</html>

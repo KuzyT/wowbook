@@ -1,0 +1,46 @@
+{
+  "name": "wowbook-companion",
+  "version": "0.3.0-beta.5",
+  "description": "Desktop companion for the WOWBook audiobook addon",
+  "author": "KuzyT",
+  "private": true,
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "npm run build && electron .",
+    "test": "npm run build && node --test",
+    "package:win": "npm run build && electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "typescript": "~5.9.0"
+  },
+  "build": {
+    "appId": "io.github.kuzyt.wowbook",
+    "productName": "WOWBook",
+    "artifactName": "WOWBook-Setup-${version}-${arch}.${ext}",
+    "directories": {
+      "output": "out"
+    },
+    "files": [
+      "dist/**/*",
+      "ui/**/*"
+    ],
+    "extraResources": [
+      { "from": "../assets/wowbook-curseforge.png", "to": "wowbook-icon.png" }
+    ],
+    "win": {
+      "icon": "../assets/wowbook-windows.ico",
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": false,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}
