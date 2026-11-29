@@ -4,6 +4,7 @@ import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { connectAudiobookshelf } from "./audiobookshelf";
 import { durationsMatch, findSaveFiles, readBookmark, syncBookmark } from "./bookmarks";
+import { getLanguage, isLanguage, selectLanguage, setLanguage, text as uiText, type Language } from "./i18n";
 import { Client, coverPreview, importSource, incomingPositions, listBooks, openInstallation, publishPositions, renameBook, setCover } from "./library";
 
 // Keep the source and installed versions on the same profile.
@@ -16,7 +17,7 @@ type Shelf = {
   url: string; userId: string; username: string; token: string; allowHttp: boolean;
   autoSync: boolean; bindings: Record<string, string>;
 };
-type Config = { active?: Client; paths?: Partial<Record<Client, string>>; shelf?: Shelf };
+type Config = { active?: Client; paths?: Partial<Record<Client, string>>; shelf?: Shelf; language?: Language };
 let config: Config = {};
 let window: BrowserWindow | undefined;
 let busy = false;
@@ -24,18 +25,18 @@ const configFile = () => join(app.getPath("userData"), "installations.json");
 
 async function activeInstallation() {
   const path = config.active && config.paths?.[config.active];
-  if (!path) throw new Error("Сначала выбери папку установленного WOWBook.");
+  if (!path) throw new Error(uiText("Сначала выбери папку установленного WOWBook.", "Choose the installed WOWBook folder first."));
   return openInstallation(path);
 }
 
 async function localBook(id: unknown) {
   const book = (await listBooks(await activeInstallation())).find(entry => entry.id === id);
-  if (!book) throw new Error("Книга не найдена.");
+  if (!book) throw new Error(uiText("Книга не найдена.", "Book not found."));
   return book;
 }
 
 async function exclusive<T>(action: () => Promise<T>) {
-  if (busy) throw new Error("Подожди завершения текущей операции.");
+  if (busy) throw new Error(uiText("Подожди завершения текущей операции.", "Wait for the current operation to finish."));
   busy = true;
   try {
     return await action();
@@ -68,15 +69,15 @@ function savedToken(shelf: Shelf) {
   try {
     return safeStorage.decryptString(Buffer.from(shelf.token, "base64"));
   } catch {
-    throw new Error("Не удалось прочитать сохранённый ключ. Введи ключ Audiobookshelf ещё раз.");
+    throw new Error(uiText("Не удалось прочитать сохранённый ключ. Введи ключ Audiobookshelf ещё раз.", "Could not read the saved key. Enter your Audiobookshelf API key again."));
   }
 }
 
 async function shelfConnection() {
   const shelf = config.shelf;
-  if (!shelf) throw new Error("Сначала подключи Audiobookshelf в настройках.");
+  if (!shelf) throw new Error(uiText("Сначала подключи Audiobookshelf в настройках.", "Connect Audiobookshelf in Settings first."));
   const api = await connectAudiobookshelf(shelf.url, savedToken(shelf), shelf.allowHttp);
-  if (api.userId !== shelf.userId) throw new Error("Аккаунт Audiobookshelf изменился. Переподключи его в настройках.");
+  if (api.userId !== shelf.userId) throw new Error(uiText("Аккаунт Audiobookshelf изменился. Переподключи его в настройках.", "The Audiobookshelf account has changed. Reconnect it in Settings."));
   return { api, shelf };
 }
 
@@ -84,11 +85,11 @@ async function syncBooks(id?: string) {
   const installation = await activeInstallation();
   const { api, shelf } = await shelfConnection();
   const books = (await listBooks(installation)).filter(book => (!id || id === book.id) && shelf.bindings[book.id]);
-  if (!books.length) throw new Error("В этой установке нет сопоставленных книг.");
+  if (!books.length) throw new Error(uiText("В этой установке нет сопоставленных книг.", "No books are linked in this installation."));
   const saves = await findSaveFiles(installation);
   if (saves.length !== 1) {
-    throw new Error(saves.length ? "Найдено несколько файлов закладок WoW. Синхронизация пока поддерживает один аккаунт на установку." :
-      "Файл закладок ещё не создан. Запусти WOWBook в игре и выйди из неё или выполни /reload.");
+    throw new Error(saves.length ? uiText("Найдено несколько файлов закладок WoW. Синхронизация пока поддерживает один аккаунт на установку.", "Multiple WoW bookmark files were found. Sync supports one account per installation.") :
+      uiText("Файл закладок ещё не создан. Запусти WOWBook в игре и выйди из неё или выполни /reload.", "The bookmark file has not been created yet. Open WOWBook in WoW, then exit the game or run /reload."));
   }
   const positions = await incomingPositions(installation);
   let changed = false;
@@ -109,15 +110,15 @@ async function syncBooks(id?: string) {
         changed = true;
       }
       const messages = {
-        pushed: "Позиция отправлена в Audiobookshelf",
-        pulled: "Позиция будет доступна после /reload или повторного входа",
-        same: "Позиции совпадают",
-        finished: "Книга отмечена прочитанной в Audiobookshelf",
-        retry: "Позиция меняется на сервере. Повтори синхронизацию",
+        pushed: uiText("Позиция отправлена в Audiobookshelf", "Position sent to Audiobookshelf"),
+        pulled: uiText("Позиция будет доступна после /reload или повторного входа", "Position will be available after /reload or logging in again"),
+        same: uiText("Позиции совпадают", "Positions match"),
+        finished: uiText("Книга отмечена прочитанной в Audiobookshelf", "Book marked as finished in Audiobookshelf"),
+        retry: uiText("Позиция меняется на сервере. Повтори синхронизацию", "The position is changing on the server. Try syncing again"),
       };
       lines.push(book.title + " · " + messages[result.state]);
     } catch (error) {
-      lines.push(book.title + " · " + (error instanceof Error ? error.message : "Ошибка синхронизации"));
+      lines.push(book.title + " · " + (error instanceof Error ? error.message : uiText("Ошибка синхронизации", "Sync failed")));
     }
   }
   if (changed) await publishPositions(installation, positions);
@@ -146,15 +147,24 @@ else void app.whenReady().then(async () => {
   } catch {
     config = {};
   }
+  setLanguage(selectLanguage(config.language, app.getLocale()));
+  ipcMain.handle("language:get", () => getLanguage());
+  ipcMain.handle("language:set", (_, language: unknown) => exclusive(async () => {
+    if (!isLanguage(language)) throw new Error(uiText("Этот язык не поддерживается.", "This language is not supported."));
+    await saveConfig({ ...config, language });
+    setLanguage(language);
+    return language;
+  }));
   ipcMain.handle("library:state", () => state());
   ipcMain.handle("library:choose", () => exclusive(async () => {
     if (!window) return state();
     const { canceled, filePaths } = await dialog.showOpenDialog(window, {
-      title: "Выберите установленную папку WOWBook", properties: ["openDirectory"],
+      title: uiText("Выберите установленную папку WOWBook", "Choose the installed WOWBook folder"),
+      buttonLabel: uiText("Выбрать папку", "Select folder"), properties: ["openDirectory"],
     });
     if (!canceled) {
       const installation = await openInstallation(filePaths[0]);
-      await saveConfig({ paths: { ...config.paths, [installation.client]: installation.addon }, active: installation.client });
+      await saveConfig({ ...config, paths: { ...config.paths, [installation.client]: installation.addon }, active: installation.client });
     }
     return state();
   }));
@@ -168,11 +178,12 @@ else void app.whenReady().then(async () => {
   ipcMain.handle("library:import", ({ sender }, length: unknown) => exclusive(async () => {
     if (!window) return state();
     if (typeof length !== "number" || !Number.isInteger(length) || length < 1 || length > 30) {
-      throw new Error("Допустимая длина фрагмента — от 1 до 30 секунд.");
+      throw new Error(uiText("Допустимая длина фрагмента — от 1 до 30 секунд.", "Segment length must be from 1 to 30 seconds."));
     }
     const installation = await activeInstallation();
     const { canceled, filePaths } = await dialog.showOpenDialog(window, {
-      title: "Папка с исходной аудиокнигой", properties: ["openDirectory"],
+      title: uiText("Папка с исходной аудиокнигой", "Choose the audiobook’s source folder"),
+      buttonLabel: uiText("Выбрать папку", "Select folder"), properties: ["openDirectory"],
     });
     if (!canceled) {
       await importSource(installation, filePaths[0], length, (processed, total) => {
@@ -183,7 +194,7 @@ else void app.whenReady().then(async () => {
   }));
   ipcMain.handle("library:cover-read", async (_, id: string) => coverPreview(await activeInstallation(), id));
   ipcMain.handle("library:rename", (_, id: unknown, title: unknown) => exclusive(async () => {
-    if (typeof id !== "string" || typeof title !== "string") throw new Error("Введи название книги.");
+    if (typeof id !== "string" || typeof title !== "string") throw new Error(uiText("Введи название книги.", "Enter a book title."));
     await renameBook(await activeInstallation(), id, title);
     return state();
   }));
@@ -191,8 +202,9 @@ else void app.whenReady().then(async () => {
     const installation = await activeInstallation();
     if (action === "file" && window) {
       const selected = await dialog.showOpenDialog(window, {
-        title: "Обложка книги", properties: ["openFile"],
-        filters: [{ name: "Изображения", extensions: ["png", "jpg", "jpeg", "webp", "bmp", "tga"] }],
+        title: uiText("Обложка книги", "Choose a book cover"),
+        buttonLabel: uiText("Выбрать файл", "Select file"), properties: ["openFile"],
+        filters: [{ name: uiText("Изображения", "Images"), extensions: ["png", "jpg", "jpeg", "webp", "bmp", "tga"] }],
       });
       if (!selected.canceled) await setCover(installation, id, selected.filePaths[0]);
     } else if (action === "remove") {
@@ -200,19 +212,19 @@ else void app.whenReady().then(async () => {
     } else if (action === "shelf") {
       const { api, shelf } = await shelfConnection();
       const item = Object.hasOwn(shelf.bindings, id) && shelf.bindings[id];
-      if (!item) throw new Error("Сначала сопоставь книгу с Audiobookshelf.");
+      if (!item) throw new Error(uiText("Сначала сопоставь книгу с Audiobookshelf.", "Link the book to Audiobookshelf first."));
       await setCover(installation, id, await api.getCover(item));
     }
     return state();
   }));
   ipcMain.handle("shelf:connect", (_, url: unknown, key: unknown, allowHttp: unknown, autoSync: unknown) =>
     exclusive(async () => {
-      if (typeof url !== "string" || typeof key !== "string") throw new Error("Введи адрес и ключ Audiobookshelf.");
-      if (!safeStorage.isEncryptionAvailable()) throw new Error("Системное хранилище ключей недоступно.");
+      if (typeof url !== "string" || typeof key !== "string") throw new Error(uiText("Введи адрес и ключ Audiobookshelf.", "Enter the Audiobookshelf address and API key."));
+      if (!safeStorage.isEncryptionAvailable()) throw new Error(uiText("Системное хранилище ключей недоступно.", "The system’s secure key storage is unavailable."));
       const previous = config.shelf;
       const token = key.trim() || (previous ? savedToken(previous) : "");
       if (!key.trim() && previous && previous.url !== url.trim().replace(/\/+$/, "")) {
-        throw new Error("Для нового адреса введи ключ этого сервера.");
+        throw new Error(uiText("Для нового адреса введи ключ этого сервера.", "Enter the API key for the new server address."));
       }
       const api = await connectAudiobookshelf(url, token, allowHttp === true);
       const same = previous?.url === api.url && previous.userId === api.userId;
@@ -235,14 +247,14 @@ else void app.whenReady().then(async () => {
   });
   ipcMain.handle("shelf:bind", (_, id: string, item: unknown) => exclusive(async () => {
     const shelf = config.shelf;
-    if (!shelf) throw new Error("Audiobookshelf не подключён.");
+    if (!shelf) throw new Error(uiText("Audiobookshelf не подключён.", "Audiobookshelf is not connected."));
     const local = await localBook(id);
     const bindings = { ...shelf.bindings };
     if (typeof item === "string" && item) {
       const { api } = await shelfConnection();
       const remote = await api.getBook(item);
       if (!durationsMatch(local.bounds.at(-1)!, remote.duration)) {
-        throw new Error("Длительность изменилась или не совпадает. Выбери то же издание книги.");
+        throw new Error(uiText("Длительность изменилась или не совпадает. Выбери то же издание книги.", "The duration has changed or does not match. Choose the same edition of the book."));
       }
       bindings[id] = remote.id;
     } else if (item === null) {

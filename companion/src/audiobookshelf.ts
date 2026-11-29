@@ -1,3 +1,5 @@
+import { text as uiText } from "./i18n";
+
 export type RemoteBook = { id: string; title: string; author: string; duration: number };
 export type RemoteProgress = { position: number; finished: boolean; updatedAt: number };
 
@@ -23,7 +25,7 @@ function object(value: unknown): Record<string, unknown> {
 }
 
 function endpointId(id: unknown): string {
-  if (typeof id !== "string" || !idPattern.test(id)) throw new Error("Некорректный ID Audiobookshelf.");
+  if (typeof id !== "string" || !idPattern.test(id)) throw new Error(uiText("Некорректный ID Audiobookshelf.", "Invalid Audiobookshelf ID."));
   return id;
 }
 
@@ -50,13 +52,13 @@ function normalizeUrl(input: string, allowHttp: boolean): string {
   try {
     parsed = new URL(input.trim());
   } catch {
-    throw new Error("Введи полный адрес сервера Audiobookshelf, начиная с https://.");
+    throw new Error(uiText("Введи полный адрес сервера Audiobookshelf, начиная с https://.", "Enter the full Audiobookshelf server address starting with https://."));
   }
   if (parsed.protocol !== "https:" && !(allowHttp && parsed.protocol === "http:")) {
-    throw new Error("Для Audiobookshelf нужен HTTPS. Незащищённый HTTP надо разрешить отдельно.");
+    throw new Error(uiText("Для Audiobookshelf нужен HTTPS. Незащищённый HTTP надо разрешить отдельно.", "Audiobookshelf requires HTTPS. To use unencrypted HTTP, enable it in Settings."));
   }
   if (parsed.username || parsed.password || parsed.search || parsed.hash) {
-    throw new Error("Укажи базовый адрес Audiobookshelf без учётных данных, запроса или ссылки на раздел.");
+    throw new Error(uiText("Укажи базовый адрес Audiobookshelf без учётных данных, запроса или ссылки на раздел.", "Enter the base Audiobookshelf address without credentials, a query string, or a fragment."));
   }
   return parsed.origin + parsed.pathname.replace(/\/+$/, "");
 }
@@ -72,13 +74,13 @@ async function bodyBytes(response: Response, limit: number): Promise<Buffer> {
       try {
         next = await reader.read();
       } catch {
-        throw new Error("Сервер Audiobookshelf прервал передачу данных или не ответил вовремя.");
+        throw new Error(uiText("Сервер Audiobookshelf прервал передачу данных или не ответил вовремя.", "The Audiobookshelf server interrupted the transfer or did not respond in time."));
       }
       if (next.done) return Buffer.concat(chunks, length);
       length += next.value.byteLength;
       if (length > limit) {
         void reader.cancel().catch(() => {});
-        throw new Error("Ответ Audiobookshelf слишком большой.");
+        throw new Error(uiText("Ответ Audiobookshelf слишком большой.", "The response from Audiobookshelf is too large."));
       }
       chunks.push(next.value);
     }
@@ -92,7 +94,7 @@ async function readJson(response: Response): Promise<unknown> {
   try {
     return JSON.parse(payload.toString("utf8"));
   } catch {
-    throw new Error("Audiobookshelf вернул ответ не в формате JSON. Проверь адрес сервера.");
+    throw new Error(uiText("Audiobookshelf вернул ответ не в формате JSON. Проверь адрес сервера.", "Audiobookshelf returned a response that was not JSON. Check the server address."));
   }
 }
 
@@ -103,7 +105,7 @@ function discard(response: Response) {
 export async function connectAudiobookshelf(input: string, token: string, allowHttp = false): Promise<Audiobookshelf> {
   const url = normalizeUrl(input, allowHttp);
   const key = token.trim();
-  if (!/^[A-Za-z0-9._~+/=-]+$/.test(key)) throw new Error("Введи действующий API-ключ Audiobookshelf.");
+  if (!/^[A-Za-z0-9._~+/=-]+$/.test(key)) throw new Error(uiText("Введи действующий API-ключ Audiobookshelf.", "Enter a valid Audiobookshelf API key."));
 
   async function request(path: string, init?: RequestInit, allowMissing = false): Promise<Response> {
     let response: Response;
@@ -120,41 +122,41 @@ export async function connectAudiobookshelf(input: string, token: string, allowH
         signal: AbortSignal.timeout(15_000),
       });
     } catch {
-      throw new Error("Не удалось подключиться к Audiobookshelf. Проверь адрес сервера и соединение.");
+      throw new Error(uiText("Не удалось подключиться к Audiobookshelf. Проверь адрес сервера и соединение.", "Could not connect to Audiobookshelf. Check the server address and your connection."));
     }
     if (response.ok || (allowMissing && response.status === 404)) return response;
     discard(response);
-    const status = "Audiobookshelf вернул HTTP " + response.status + ".";
+    const status = uiText(`Audiobookshelf вернул HTTP ${response.status}.`, `Audiobookshelf returned HTTP ${response.status}.`);
     if (response.status === 401 || response.status === 403) {
-      throw new Error(status + " Проверь ключ и доступ к библиотеке.");
+      throw new Error(status + uiText(" Проверь ключ и доступ к библиотеке.", " Check your API key and library access."));
     }
     if (response.status >= 300 && response.status < 400) {
-      throw new Error(status + " Введи конечный адрес сервера, без перенаправления.");
+      throw new Error(status + uiText(" Введи конечный адрес сервера, без перенаправления.", " Enter the final server address without a redirect."));
     }
     throw new Error(status);
   }
 
   const user = object(await readJson(await request("/api/me")));
   if (typeof user.id !== "string" || !user.id || typeof user.username !== "string" || !user.username) {
-    throw new Error("Сервер не вернул учётную запись Audiobookshelf.");
+    throw new Error(uiText("Сервер не вернул учётную запись Audiobookshelf.", "The server did not return an Audiobookshelf account."));
   }
   return {
     url, userId: user.id, username: user.username,
     async listBooks() {
       const result = new Map<string, RemoteBook>();
       const data = object(await readJson(await request("/api/libraries")));
-      if (!Array.isArray(data.libraries)) throw new Error("Audiobookshelf не вернул список библиотек.");
+      if (!Array.isArray(data.libraries)) throw new Error(uiText("Audiobookshelf не вернул список библиотек.", "Audiobookshelf did not return a list of libraries."));
       for (const value of data.libraries) {
         const lib = object(value);
         if (lib.mediaType !== "book" || typeof lib.id !== "string" || !idPattern.test(lib.id)) continue;
         let received = 0;
         for (let page = 0; ; page++) {
-          if (page >= 1000) throw new Error("В библиотеке Audiobookshelf слишком много страниц.");
+          if (page >= 1000) throw new Error(uiText("В библиотеке Audiobookshelf слишком много страниц.", "The Audiobookshelf library has too many pages."));
           const path = "/api/libraries/" + lib.id + "/items?limit=100&minified=1&page=" + page;
           const data = object(await readJson(await request(path)));
           const { results, total } = data;
           if (!Array.isArray(results) || !numberAtLeastZero(total) || !Number.isSafeInteger(total)) {
-            throw new Error("Audiobookshelf не вернул страницу каталога.");
+            throw new Error(uiText("Audiobookshelf не вернул страницу каталога.", "Audiobookshelf did not return a catalog page."));
           }
           for (const value of results) {
             const book = readBook(value);
@@ -168,7 +170,7 @@ export async function connectAudiobookshelf(input: string, token: string, allowH
     },
     async getBook(id) {
       const book = readBook(await readJson(await request("/api/items/" + endpointId(id) + "?expanded=1")));
-      if (!book || book.id !== id) throw new Error("Audiobookshelf не вернул выбранную аудиокнигу.");
+      if (!book || book.id !== id) throw new Error(uiText("Audiobookshelf не вернул выбранную аудиокнигу.", "Audiobookshelf did not return the selected audiobook."));
       return book;
     },
     async getProgress(id) {
@@ -180,13 +182,13 @@ export async function connectAudiobookshelf(input: string, token: string, allowH
       const data = object(await readJson(response));
       if (data.libraryItemId !== id || !numberAtLeastZero(data.currentTime) ||
           typeof data.isFinished !== "boolean" || !numberAtLeastZero(data.lastUpdate)) {
-        throw new Error("Audiobookshelf вернул некорректную позицию аудиокниги.");
+        throw new Error(uiText("Audiobookshelf вернул некорректную позицию аудиокниги.", "Audiobookshelf returned an invalid audiobook position."));
       }
       return { position: data.currentTime, finished: data.isFinished, updatedAt: data.lastUpdate };
     },
     async setProgress(id, position, duration) {
       if (!numberAtLeastZero(position) || !numberAtLeastZero(duration) || duration === 0 || position > duration) {
-        throw new Error("Некорректная позиция для синхронизации с Audiobookshelf.");
+        throw new Error(uiText("Некорректная позиция для синхронизации с Audiobookshelf.", "Invalid position for Audiobookshelf sync."));
       }
       const response = await request("/api/me/progress/" + endpointId(id), {
         method: "PATCH",
@@ -201,10 +203,10 @@ export async function connectAudiobookshelf(input: string, token: string, allowH
       });
       if (!/^image\/(?:jpeg|png|webp)(?:;|$)/i.test(response.headers.get("content-type") ?? "")) {
         discard(response);
-        throw new Error("Audiobookshelf не вернул изображение обложки.");
+        throw new Error(uiText("Audiobookshelf не вернул изображение обложки.", "Audiobookshelf did not return a cover image."));
       }
       const bytes = await bodyBytes(response, maxCoverBytes);
-      if (!bytes.length) throw new Error("Audiobookshelf вернул пустую обложку.");
+      if (!bytes.length) throw new Error(uiText("Audiobookshelf вернул пустую обложку.", "Audiobookshelf returned an empty cover image."));
       return bytes;
     },
   };

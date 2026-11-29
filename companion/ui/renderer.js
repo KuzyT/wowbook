@@ -17,6 +17,14 @@ let current = {};
 let bookId = null;
 let remoteBooks = [];
 
+function applyLanguage(language) {
+  document.documentElement.lang = language;
+  controls.language.value = language;
+  for (const element of document.querySelectorAll("[data-text]")) element.textContent = t(element.dataset.text);
+  for (const element of document.querySelectorAll("[data-label]")) element.setAttribute("aria-label", t(element.dataset.label));
+  for (const element of document.querySelectorAll("[data-alt]")) element.alt = t(element.dataset.alt);
+}
+
 function time(seconds) {
   seconds = Math.floor(seconds);
   return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
@@ -28,7 +36,7 @@ function refreshSyncAll() {
   const linked = current.books?.some(book => shelf?.bindings[book.id]);
   syncAll.hidden = !shelf;
   syncAll.disabled = !linked;
-  syncAll.title = linked ? "" : "Сначала сопоставь книгу с Audiobookshelf в её настройках.";
+  syncAll.title = linked ? "" : t("linkBeforeSync");
 }
 
 function render(next) {
@@ -39,7 +47,7 @@ function render(next) {
   client.disabled = !next.active;
   add.disabled = !next.active;
   document.querySelector("#path").textContent =
-    next.paths?.[next.active] ?? "Установи WOWBook и выбери его папку в Interface/AddOns.";
+    next.paths?.[next.active] ?? t("installHint");
   document.querySelector("#empty").hidden = books.length > 0;
   refreshSyncAll();
   list.replaceChildren(...books.map(book => {
@@ -50,8 +58,8 @@ function render(next) {
     duration.textContent = time(book.bounds.at(-1));
     const action = document.createElement("button");
     action.type = "button";
-    action.textContent = "Настроить";
-    action.setAttribute("aria-label", "Настроить книгу «" + book.title + "»");
+    action.textContent = t("bookSettings");
+    action.setAttribute("aria-label", t("bookSettingsLabel", { title: book.title }));
     action.onclick = () => openBook(book.id);
     const actions = document.createElement("div");
     actions.className = "actions";
@@ -86,8 +94,8 @@ function showImportProgress(processed, total) {
   progress.max = total;
   progress.value = processed;
   progress.hidden = false;
-  status.textContent = "Обработано " + processed + " из " + total + " файлов";
-  if (processed === total) status.textContent += " · Сохраняю книгу…";
+  status.textContent = t("processedFiles", { processed, total });
+  if (processed === total) status.textContent += " · " + t("savingBook");
 }
 
 function errorText(error) {
@@ -108,16 +116,20 @@ async function feedback(output, fields, message, action) {
   }
 }
 
+function fillSettingsMessages() {
+  const shelf = current.shelf;
+  controls["shelf-key"].placeholder = shelf ? t("keySaved") : "";
+  controls["shelf-connection"].textContent = shelf ? t("connectedAs", { username: shelf.username }) : t("connectHint");
+}
+
 function fillSettings() {
   const shelf = current.shelf;
+  fillSettingsMessages();
   controls["shelf-url"].value = shelf?.url ?? "";
   controls["shelf-key"].value = "";
   controls["shelf-key"].required = !shelf;
-  controls["shelf-key"].placeholder = shelf ? "Ключ сохранён. Оставь пустым, чтобы его не менять" : "";
   controls["shelf-http"].checked = !!shelf?.allowHttp;
   controls["shelf-autosync"].checked = !!shelf?.autoSync;
-  controls["shelf-connection"].textContent = shelf
-    ? "Подключено · " + shelf.username : "Подключи сервер, чтобы синхронизировать закладки книг.";
   controls["shelf-disconnect"].hidden = !shelf;
 }
 
@@ -129,19 +141,30 @@ settingsOpen.onclick = () => {
 };
 const settingsForm = controls["settings-form"];
 const settingsFeedback = (text, action) => feedback(controls["settings-status"], settingsForm.querySelector("fieldset"), text, action);
+controls.language.onchange = () => settingsFeedback(t("switchingLanguage"), async () => {
+  try {
+    applyLanguage(await api.setLanguage(controls.language.value));
+    render(current);
+    fillSettingsMessages();
+    status.textContent = "";
+    status.className = "";
+  } finally {
+    controls.language.value = document.documentElement.lang;
+  }
+});
 settingsForm.onsubmit = event => {
   event.preventDefault();
-  void settingsFeedback("Проверяю подключение…", async () => {
+  void settingsFeedback(t("checkingConnection"), async () => {
     render(await api.connectShelf(controls["shelf-url"].value, controls["shelf-key"].value,
       controls["shelf-http"].checked, controls["shelf-autosync"].checked));
     fillSettings();
-    return "Настройки сохранены.";
+    return t("settingsSaved");
   });
 };
-controls["shelf-disconnect"].onclick = () => settingsFeedback("Отключаю…", async () => {
+controls["shelf-disconnect"].onclick = () => settingsFeedback(t("disconnecting"), async () => {
   render(await api.disconnectShelf());
   fillSettings();
-  return "Audiobookshelf отключён.";
+  return t("disconnected");
 });
 
 function selectedBook() {
@@ -155,7 +178,7 @@ async function refreshCover() {
   preview.hidden = true;
   preview.removeAttribute("src");
   controls["cover-remove"].hidden = !hasCover;
-  controls["cover-status"].textContent = hasCover ? "Обложка установлена." : "Обложка не выбрана.";
+  controls["cover-status"].textContent = hasCover ? t("coverSet") : t("coverMissing");
   if (hasCover) {
     try {
       const image = await api.coverPreview(id);
@@ -164,7 +187,7 @@ async function refreshCover() {
         preview.hidden = false;
       }
     } catch {
-      if (bookId === id) controls["cover-status"].textContent = "Предпросмотр недоступен.";
+      if (bookId === id) controls["cover-status"].textContent = t("previewUnavailable");
     }
   }
 }
@@ -176,8 +199,8 @@ function refreshMatch() {
   for (const id of ["cover-shelf", "match-remove"]) controls[id].hidden = !related;
   controls["sync-one"].disabled = !related;
   const remote = remoteBooks.find(book => book.id === related);
-  controls["match-status"].textContent = related ? (remote ? "Связано · " + remote.title : "Книга сопоставлена.") :
-    "Чтобы синхронизировать закладку, сначала выбери на сервере то же издание.";
+  controls["match-status"].textContent = related ? (remote ? t("linkedTitle", { title: remote.title }) : t("bookLinked")) :
+    t("sameEditionHint");
 }
 
 function openBook(id) {
@@ -200,16 +223,16 @@ function openBook(id) {
 const bookFeedback = (text, action) => feedback(controls["book-status"], controls["book-actions"], text, action);
 controls["book-rename"].onsubmit = event => {
   event.preventDefault();
-  void bookFeedback("Сохраняю название…", async () => {
+  void bookFeedback(t("savingTitle"), async () => {
     render(await api.renameBook(bookId, controls["book-title"].value));
     const title = selectedBook().title;
     controls["book-heading"].textContent = title;
     controls["book-title"].value = title;
-    return "Название сохранено. Выполни /reload, чтобы обновить его в WoW.";
+    return t("titleSaved");
   });
 };
 for (const action of ["file", "remove", "shelf"]) {
-  controls["cover-" + action].onclick = () => bookFeedback("Обновляю обложку…", async () => {
+  controls["cover-" + action].onclick = () => bookFeedback(t("updatingCover"), async () => {
     render(await api.setCover(bookId, action));
     await refreshCover();
   });
@@ -220,7 +243,7 @@ function showMatches() {
   const suggested = remoteBooks.filter(book => (book.title + " " + book.author).toLowerCase().includes(search));
   const picker = controls["match-item"];
   const binding = current.shelf?.bindings[bookId] ?? "";
-  const first = new Option(suggested.length ? "Выбери издание" : "Совпадений нет", "", true, !binding);
+  const first = new Option(suggested.length ? t("chooseEdition") : t("noMatches"), "", true, !binding);
   first.disabled = true;
   picker.replaceChildren(first, ...suggested.map(book => new Option(
     [book.title, book.author, time(book.duration)].filter(Boolean).join(" · "), book.id, false, book.id === binding)));
@@ -228,32 +251,32 @@ function showMatches() {
   controls["match-save"].disabled = !picker.value;
 }
 
-controls["match-load"].onclick = () => bookFeedback("Загружаю каталог Audiobookshelf…", async () => {
+controls["match-load"].onclick = () => bookFeedback(t("loadingCatalog"), async () => {
   remoteBooks = await api.shelfBooks(bookId);
   showMatches();
   controls["match-picker"].hidden = !remoteBooks.length;
-  return remoteBooks.length ? "" : "На сервере нет книг с близкой длительностью.";
+  return remoteBooks.length ? "" : t("noSimilarDurations");
 });
 controls["match-search"].oninput = showMatches;
 controls["match-item"].onchange = () => { controls["match-save"].disabled = !controls["match-item"].value; };
-controls["match-save"].onclick = () => bookFeedback("Сохраняю сопоставление…", async () => {
+controls["match-save"].onclick = () => bookFeedback(t("savingLink"), async () => {
   render(await api.bindShelf(bookId, controls["match-item"].value));
   refreshMatch();
   controls["match-picker"].hidden = true;
-  return "Книга сопоставлена.";
+  return t("bookLinked");
 });
-controls["match-remove"].onclick = () => bookFeedback("Отвязываю…", async () => {
+controls["match-remove"].onclick = () => bookFeedback(t("unlinking"), async () => {
   render(await api.bindShelf(bookId, null));
   refreshMatch();
   controls["match-picker"].hidden = true;
-  return "Книга отвязана.";
+  return t("bookUnlinked");
 });
-controls["sync-one"].onclick = () => bookFeedback("Синхронизирую…", () => api.syncShelf(bookId));
+controls["sync-one"].onclick = () => bookFeedback(t("syncing"), () => api.syncShelf(bookId));
 syncAll.onclick = async () => {
   client.disabled = choose.disabled = add.disabled = settingsOpen.disabled = syncAll.disabled = true;
   try {
     status.className = "";
-    status.textContent = "Синхронизирую книги…";
+    status.textContent = t("syncingBooks");
     status.textContent = await api.syncShelf();
   } catch (error) {
     status.className = "error";
@@ -282,9 +305,16 @@ api.onSyncStatus(message => {
 choose.onclick = () => run(api.choose);
 client.onchange = () => run(() => api.switchClient(client.value));
 add.onclick = () => {
-  if (length.reportValidity()) {
-    void run(() => api.importSource(length.valueAsNumber, showImportProgress),
-      "Подготовка книги…", "Книга готова. Перезапусти WoW, чтобы загрузить каталог.");
+  if (!length.validity.valid) {
+    status.className = "error";
+    status.textContent = t("segmentInvalid");
+    length.focus();
+    return;
   }
+  void run(() => api.importSource(length.valueAsNumber, showImportProgress), t("preparingBook"), t("bookReady"));
 };
-void run(api.state);
+applyLanguage(document.documentElement.lang);
+void run(async () => {
+  applyLanguage(await api.language());
+  return api.state();
+});

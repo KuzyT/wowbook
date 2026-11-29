@@ -20,13 +20,13 @@ The player uses Russian on Russian WoW clients and English on other clients. The
 
 You can use the optional companion or [prepare the files yourself](#add-a-book-without-the-companion).
 
-The companion interface is in Russian. On Windows x64, run the `WOWBook-Setup-…-x64.exe` installer, then open **WOWBook** from the Start menu. The installer contains the application runtime. For audio import and cover conversion, keep FFmpeg with Ogg Vorbis support on your PATH. The installed app uses the same settings as the source version. [GitHub Releases](https://github.com/KuzyT/wowbook/releases)
+The companion supports English and Russian. It starts in Russian on Russian systems and English elsewhere. You can change the language in **Settings**. On Windows x64, run the `WOWBook-Setup-…-x64.exe` installer, then open **WOWBook** from the Start menu. The installer contains the application runtime. For audio import and cover conversion, keep FFmpeg with Ogg Vorbis support on your PATH. The installed app uses the same settings as the source version. [GitHub Releases](https://github.com/KuzyT/wowbook/releases)
 
-1. Click **Выбрать папку** and select the installed `WOWBook` folder for the WoW client you use.
-2. Set the segment length from 1 to 30 seconds. The default is 5 seconds. Click **Добавить аудиокнигу** and select the book's main folder. Audio in nested folders is included. Numbered names are sorted numerically, so Part 2 comes before Part 10.
+1. Click **Choose folder** and select the installed `WOWBook` folder for the WoW client you use.
+2. Set the segment length from 1 to 30 seconds. The default is 5 seconds. Click **Add audiobook** and select the book's main folder. Audio in nested folders is included. Numbered names are sorted numerically, so Part 2 comes before Part 10.
 3. Restart WoW after the first import so the client can discover the new `WOWBook_Library` add-on folder. Use `/reload` to load later library updates.
 
-The companion prepares files in `Interface/AddOns/WOWBook_Library`, next to WOWBook. Each game installation has its own library. In the companion, **Настроить** beside a book lets you rename it and change its cover. Import can use a cover image in the source directory or embedded art.
+The companion prepares files in `Interface/AddOns/WOWBook_Library`, next to WOWBook. Each game installation has its own library. In the companion, **Configure** beside a book lets you rename it and change its cover. Import can use a cover image in the source directory or embedded art.
 
 ### Run from source
 
@@ -88,9 +88,9 @@ If you later use the companion for this library, also save a UTF-8 `book.json` b
 
 ## Audiobookshelf
 
-Connect your server in **Настройки** using its address and an API key. HTTPS is required by default. Once connected, open **Настроить** beside a book and choose the matching edition. Candidate books are filtered by duration.
+Connect your server in **Settings** using its address and an API key. HTTPS is required by default. Once connected, open **Configure** beside a book and choose the matching edition. Candidate books are filtered by duration.
 
-Use **Синхронизировать сейчас** for one book, **Синхронизировать все связанные книги** for the active library, or optionally enable automatic synchronization every 30 seconds while the companion is open. The furthest confirmed position wins. You can also fetch a cover from the matched book on your server. Synchronization currently supports one WoW account with a WOWBook save file per game installation.
+Use **Sync now** for one book, **Sync all linked books** for the active library, or optionally enable automatic synchronization every 30 seconds while the companion is open. The furthest confirmed position wins. You can also fetch a cover from the matched book on your server. Synchronization currently supports one WoW account with a WOWBook save file per game installation.
 
 WoW writes its save file on `/reload` and normal exit. Use either to save your current progress before sending it to Audiobookshelf. To apply a bookmark received from the server, use `/reload` or restart WoW.
 

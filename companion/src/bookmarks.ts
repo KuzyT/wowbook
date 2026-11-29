@@ -1,5 +1,6 @@
 import { readFile, readdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { text as uiText } from "./i18n";
 
 async function children(path: string) {
   try {
@@ -30,7 +31,7 @@ export async function findSaveFiles(installation: { addon: string }): Promise<st
 type LuaValue = string | number | boolean | null | Map<string | number, LuaValue>;
 
 function malformed(): never {
-  throw new Error("Не удалось прочитать файл сохранения WOWBook. Дождись выхода из WoW или перезагрузки интерфейса.");
+  throw new Error(uiText("Не удалось прочитать файл сохранения WOWBook. Дождись выхода из WoW или перезагрузки интерфейса.", "Could not read the WOWBook save file. Wait for WoW to exit or its interface to finish reloading."));
 }
 
 function parseSave(text: string): Map<string, LuaValue> {
@@ -124,7 +125,7 @@ function parseSave(text: string): Map<string, LuaValue> {
 }
 
 export async function readBookmark(path: string, id: string): Promise<number | null> {
-  if (!/^[a-f0-9]{32}$/.test(id)) throw new Error("Некорректный ID книги WOWBook.");
+  if (!/^[a-f0-9]{32}$/.test(id)) throw new Error(uiText("Некорректный ID книги WOWBook.", "Invalid WOWBook book ID."));
   let text: string;
   try {
     text = await readFile(path, "utf8");
@@ -174,7 +175,7 @@ export async function syncBookmark(
   const duration = book.bounds.at(-1) ?? 0;
   const remoteDuration = remote.duration;
   if (!durationsMatch(duration, remoteDuration)) {
-    throw new Error("Не совпадает длительность книги в WoW и Audiobookshelf. Проверь, что это одно и то же издание.");
+    throw new Error(uiText("Не совпадает длительность книги в WoW и Audiobookshelf. Проверь, что это одно и то же издание.", "The book durations in WoW and Audiobookshelf differ. Check that both are the same edition."));
   }
   const tolerance = 0.05;
   if (local !== null && (!Number.isFinite(local) || local < 0 || local > duration + tolerance)) malformed();
@@ -182,7 +183,7 @@ export async function syncBookmark(
   if (previous?.finished) return { state: "finished" };
   const serverSeconds = previous?.position ?? 0;
   if (!Number.isFinite(serverSeconds) || serverSeconds < 0 || serverSeconds > remoteDuration + tolerance) {
-    throw new Error("Audiobookshelf вернул закладку за пределами длительности книги.");
+    throw new Error(uiText("Audiobookshelf вернул закладку за пределами длительности книги.", "Audiobookshelf returned a bookmark outside the book’s duration."));
   }
   const localSeconds = Math.min(duration, local ?? 0);
   const scaled = localSeconds / duration * remoteDuration;

@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 
 contextBridge.exposeInMainWorld("wowbook", {
+  language: () => ipcRenderer.invoke("language:get"),
+  setLanguage: (language: string) => ipcRenderer.invoke("language:set", language),
   state: () => ipcRenderer.invoke("library:state"),
   choose: () => ipcRenderer.invoke("library:choose"),
   switchClient: (client: string) => ipcRenderer.invoke("library:switch", client),

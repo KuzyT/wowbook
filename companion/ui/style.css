@@ -61,6 +61,6 @@ dialog::backdrop { background: #090c0aca; }
 .cover-tools { display: grid; grid-template-columns: auto 1fr; gap: 0.9rem; align-items: start; }
 .cover-tools:has(img[hidden]) { grid-template-columns: 1fr; }
 #cover-preview { width: 102px; height: 102px; border-radius: 8px; }
-#shelf-match { border-top: 1px solid var(--border); padding-top: 0.85rem; }
+#shelf-match, .shelf-heading { border-top: 1px solid var(--border); padding-top: 0.85rem; }
 h3 { margin: 0; font-size: 1rem; }
 [hidden] { display: none !important; }

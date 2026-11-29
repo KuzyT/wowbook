@@ -4,6 +4,7 @@ import type { Dirent } from "node:fs";
 import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import { promisify } from "node:util";
+import { text as uiText } from "./i18n";
 
 export type Client = "forever" | "retail";
 export type Installation = { client: Client; addon: string; library: string };
@@ -26,7 +27,7 @@ export async function openInstallation(selected: string): Promise<Installation> 
   const game = basename(dirname(ui)).toLowerCase();
   if (basename(addon).toLowerCase() !== "wowbook" || basename(addons).toLowerCase() !== "addons" ||
       basename(ui).toLowerCase() !== "interface" || (game !== "_forever_" && game !== "_retail_")) {
-    throw new Error("Выбери папку WOWBook в Interface/AddOns установленного Forever или Retail.");
+    throw new Error(uiText("Выбери папку WOWBook в Interface/AddOns установленного Forever или Retail.", "Choose the WOWBook folder in Interface/AddOns for your Forever or Retail installation."));
   }
   await readFile(join(addon, "WOWBook.toc"));
   return { client: game === "_forever_" ? "forever" : "retail", addon, library: join(addons, "WOWBook_Library") };
@@ -76,7 +77,7 @@ const libraryToc = [
 
 async function ensureDirectory(path: string) {
   await mkdir(path, { recursive: true });
-  if (!(await lstat(path)).isDirectory()) throw new Error("Папка библиотеки не должна быть ссылкой.");
+  if (!(await lstat(path)).isDirectory()) throw new Error(uiText("Папка библиотеки не должна быть ссылкой.", "The library folder cannot be a symbolic link."));
 }
 
 function luaString(value: string) {
@@ -128,15 +129,15 @@ async function encodeCover(source: string, destination: string) {
     "-vf", "scale=256:256:force_original_aspect_ratio=decrease,pad=256:256:(ow-iw)/2:(oh-ih)/2:color=0x121815",
     "-c:v", "targa", "-pix_fmt", "bgra", destination,
   ], { windowsHide: true });
-  if (!(await lstat(destination)).isFile()) throw new Error("FFmpeg не создал обложку.");
+  if (!(await lstat(destination)).isFile()) throw new Error(uiText("FFmpeg не создал обложку.", "FFmpeg did not create the cover."));
 }
 
 async function bookDirectory(installation: Installation, id: string) {
-  if (!idPattern.test(id)) throw new Error("Неверный ID книги.");
+  if (!idPattern.test(id)) throw new Error(uiText("Неверный ID книги.", "Invalid book ID."));
   const books = join(installation.library, "Books");
   const directory = join(books, id);
   for (const part of [installation.library, books, directory]) {
-    if (!(await lstat(part)).isDirectory()) throw new Error("Папка книги недоступна.");
+    if (!(await lstat(part)).isDirectory()) throw new Error(uiText("Папка книги недоступна.", "The book folder is unavailable."));
   }
   return directory;
 }
@@ -151,11 +152,11 @@ async function saveBook(installation: Installation, directory: string, temp: str
 export async function renameBook(installation: Installation, id: string, title: string) {
   const name = title.trim();
   if (!name || name.length > 256 || /[\x00-\x1f]/.test(name)) {
-    throw new Error("Введи название от 1 до 256 символов без переносов строки.");
+    throw new Error(uiText("Введи название от 1 до 256 символов без переносов строки.", "Enter a title between 1 and 256 characters with no line breaks."));
   }
   const directory = await bookDirectory(installation, id);
   const book = (await listBooks(installation)).find(entry => entry.id === id);
-  if (!book) throw new Error("Книга не найдена.");
+  if (!book) throw new Error(uiText("Книга не найдена.", "Book not found."));
   const temp = await mkdtemp(join(installation.library, ".rename-"));
   try {
     await saveBook(installation, directory, temp, { ...book, title: name });
@@ -181,7 +182,7 @@ export async function coverPreview(installation: Installation, id: string): Prom
 
 export async function setCover(installation: Installation, id: string, image: string | Buffer | null) {
   const book = (await listBooks(installation)).find(entry => entry.id === id);
-  if (!book) throw new Error("Книга не найдена.");
+  if (!book) throw new Error(uiText("Книга не найдена.", "Book not found."));
   const directory = await bookDirectory(installation, id);
   const destination = join(directory, "cover.tga");
   const temp = await mkdtemp(join(installation.library, ".cover-"));
@@ -195,8 +196,8 @@ export async function setCover(installation: Installation, id: string, image: st
       try {
         await encodeCover(source, stagedCover);
       } catch (error) {
-        if (hasCode(error, "ENOENT")) throw new Error("FFmpeg не найден. Установи FFmpeg и добавь его в PATH.");
-        throw new Error("Не удалось прочитать изображение обложки.");
+        if (hasCode(error, "ENOENT")) throw new Error(uiText("FFmpeg не найден. Установи FFmpeg и добавь его в PATH.", "FFmpeg was not found. Install FFmpeg and add it to PATH."));
+        throw new Error(uiText("Не удалось прочитать изображение обложки.", "Could not read the cover image."));
       }
       await rename(stagedCover, destination);
       book.cover = true;
@@ -212,7 +213,7 @@ export async function importSource(
   installation: Installation, folder: string, segment: number,
   onProgress?: (processed: number, total: number) => void,
 ): Promise<Book> {
-  if (!Number.isInteger(segment) || segment < 1 || segment > 30) throw new Error("Фрагмент должен длиться от 1 до 30 секунд.");
+  if (!Number.isInteger(segment) || segment < 1 || segment > 30) throw new Error(uiText("Фрагмент должен длиться от 1 до 30 секунд.", "Segment length must be from 1 to 30 seconds."));
   const source = await realpath(folder);
   const files = await readdir(source, { withFileTypes: true });
   const input: string[] = [];
@@ -229,14 +230,14 @@ export async function importSource(
     }
   }
   await collectAudio("", files);
-  if (input.length === 0) throw new Error("В выбранной папке и её подпапках нет поддерживаемых аудиофайлов.");
+  if (input.length === 0) throw new Error(uiText("В выбранной папке и её подпапках нет поддерживаемых аудиофайлов.", "No supported audio files were found in the selected folder or its subfolders."));
   onProgress?.(0, input.length);
   const installationRoot = await openInstallation(installation.addon);
   await ensureDirectory(installationRoot.library);
   const books = join(installationRoot.library, "Books");
   await ensureDirectory(books);
   const temp = await mkdtemp(join(installationRoot.library, ".import-"));
-  const book: Book = { version: 1, id: randomUUID().replace(/-/g, ""), title: basename(source).replace(/[\x00-\x1f]/g, " ").trim() || "Аудиокнига", bounds: [0] };
+  const book: Book = { version: 1, id: randomUUID().replace(/-/g, ""), title: basename(source).replace(/[\x00-\x1f]/g, " ").trim() || uiText("Аудиокнига", "Audiobook"), bounds: [0] };
   const staged = join(temp, book.id);
   const dest = join(books, book.id);
   try {
@@ -252,8 +253,8 @@ export async function importSource(
           "-segment_list", "segments.csv", "Audio/%06d.ogg",
         ], { cwd: staged, windowsHide: true });
       } catch (error) {
-        if (hasCode(error, "ENOENT")) throw new Error("FFmpeg не найден. Установи FFmpeg и добавь его в PATH.");
-        throw new Error("Не удалось преобразовать «" + track + "».");
+        if (hasCode(error, "ENOENT")) throw new Error(uiText("FFmpeg не найден. Установи FFmpeg и добавь его в PATH.", "FFmpeg was not found. Install FFmpeg and add it to PATH."));
+        throw new Error(uiText(`Не удалось преобразовать «${track}».`, `Could not convert “${track}”.`));
       }
       const index = await readFile(join(staged, "segments.csv"), "utf8");
       for (const line of index.trim().split(/\r?\n/)) {
@@ -262,7 +263,7 @@ export async function importSource(
         const prev = book.bounds.at(-1)!;
         if (name !== expected || !Number.isFinite(Number(end)) || !(offset + Number(end) > prev) ||
             !(Math.abs(offset + Number(start) - prev) < 0.002) || !(await lstat(join(staged, "Audio", expected))).isFile()) {
-          throw new Error("FFmpeg выдал некорректную разметку «" + track + "».");
+          throw new Error(uiText(`FFmpeg выдал некорректную разметку «${track}».`, `FFmpeg returned invalid segment timing for “${track}”.`));
         }
         book.bounds.push(offset + Number(end));
       }
@@ -283,7 +284,7 @@ export async function importSource(
       await writeCatalog(installationRoot, temp);
     } catch (error) {
       // Keep the prepared book recoverable if the catalog could not be replaced.
-      throw new Error("Книга подготовлена, но не удалось обновить каталог. Проверь доступ к " + installationRoot.library, { cause: error });
+      throw new Error(uiText(`Книга подготовлена, но не удалось обновить каталог. Проверь доступ к ${installationRoot.library}.`, `The book was prepared, but the catalog could not be updated. Check access to ${installationRoot.library}.`), { cause: error });
     }
     return book;
   } finally {
