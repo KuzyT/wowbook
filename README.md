@@ -1,5 +1,7 @@
 # WOWBook
 
+**English** · [Русский](README.ru.md)
+
 <img src="assets/wowbook-curseforge.png" width="96" height="96" alt="WOWBook logo">
 
 Listen to audiobooks in World of Warcraft. WOWBook plays prepared audio through WoW and keeps a separate bookmark for each book. It can pause for CatQuest narration and native Talking Head dialogue.
@@ -12,29 +14,29 @@ Listen to audiobooks in World of Warcraft. WOWBook plays prepared audio through 
 2. Start WoW. Click the round book icon by the minimap or type `/wowbook`.
 3. Click the book icon beside the gear to pick one of the two included English demo stories. Start playback. The demos work on their own.
 
-The gear menu has compact mode, dark and parchment themes, automatic pause options, and playback at login. Playback at login is off by default. Drag the panel by an empty area, or drag its minimap icon around the rim. WOWBook saves their positions and your bookmarks when WoW reloads its UI or exits normally.
+The player uses Russian on Russian WoW clients and English on other clients. The gear menu has compact mode, dark and parchment themes, automatic pause options, and playback at login. Playback at login is off by default. Drag the panel by an empty area, or drag its minimap icon around the rim. WOWBook saves their positions and your bookmarks when WoW reloads its UI or exits normally.
 
 ## Import your books
 
-The companion interface is in Russian. On Windows x64, run `WOWBook-Setup-0.3.0-beta.4-x64.exe`, then open **WOWBook** from the Start menu. The installer contains the application runtime. For audio import and cover conversion, keep FFmpeg with Ogg Vorbis support on your PATH. The installed app uses the same settings as the source version.
+The companion interface is in Russian. On Windows x64, run the `WOWBook-Setup-…-x64.exe` installer, then open **WOWBook** from the Start menu. The installer contains the application runtime. For audio import and cover conversion, keep FFmpeg with Ogg Vorbis support on your PATH. The installed app uses the same settings as the source version. [GitHub Releases](https://github.com/KuzyT/wowbook/releases)
+
+1. Click **Выбрать папку** and select the installed `WOWBook` folder for the WoW client you use.
+2. Set the segment length from 1 to 30 seconds. The default is 5 seconds. Click **Добавить аудиокнигу** and select the book's main folder. Audio in nested folders is included. Numbered names are sorted numerically, so Part 2 comes before Part 10.
+3. Restart WoW after the first import so the client can discover the new `WOWBook_Library` add-on folder. Use `/reload` to load later library updates.
+
+The companion prepares files in `Interface/AddOns/WOWBook_Library`, next to WOWBook. Each game installation has its own library. In the companion, **Настроить** beside a book lets you rename it and change its cover. Import can use a cover image in the source directory or embedded art.
 
 ### Run from source
 
 The companion is designed for Windows and macOS. The macOS build still needs a smoke test.
 
-Install Node.js 24 LTS and put FFmpeg and ffprobe on your PATH. The FFmpeg build must support the Ogg Vorbis encoder (`libvorbis`). From the repository root, run:
+Install Node.js 24 LTS and put FFmpeg on your PATH. The FFmpeg build must support the Ogg Vorbis encoder (`libvorbis`). Run these commands from the repository root.
 
 ```sh
 cd companion
 npm ci
 npm start
 ```
-
-1. Click **Выбрать папку** and select the installed `WOWBook` folder for the WoW client you use.
-2. Click **Добавить аудиокнигу** and pick a folder containing the source audio. Files are sorted by name with numbers in order (for example, 2 before 10). Set the segment length from 1 to 30 seconds. The default is 5 seconds.
-3. Restart WoW after the first import so the client can discover the new `WOWBook_Library` add-on folder. Use `/reload` to load later library updates.
-
-The companion prepares files in `Interface/AddOns/WOWBook_Library`, next to WOWBook. Each game installation has its own library. For import, select the book's main folder. The companion includes audio from its subfolders and sorts names numerically, so Part 2 comes before Part 10. In the companion, **Настроить** beside a book lets you rename it and change its cover. Import can use a cover image in the source directory or embedded art.
 
 On Windows, build the installer from `companion/` with `npm ci` and `npm run package:win`. The installer is written to `companion/out/`.
 
@@ -55,9 +57,5 @@ From the repository root, run `python tools/build-release.py` with Python 3. It 
 - [Changelog](CHANGELOG.md)
 - [CurseForge upload guide](docs/curseforge-upload.md)
 - [Design](docs/superpowers/specs/2026-11-26-wowbook-design.md)
-
-## Русский
-
-WOWBook проигрывает аудиокниги прямо в WoW, сохраняет закладки и ставит книгу на паузу при озвучке CatQuest и сюжетных репликах в окне Talking Head. Обычные приветствия торговцев и стражи не определяются. Чтобы попробовать аддон, нажми значок у миникарты или введи `/wowbook`, открой список книг и включи одну из двух английских демозаписей. Для своих книг установи Node.js 24 LTS и FFmpeg с ffprobe, запусти компаньон командами выше и укажи папку установленного аддона.
 
 Licensed under the [MIT License](LICENSE).
